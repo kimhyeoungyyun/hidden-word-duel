@@ -6,11 +6,17 @@ const err=(message,status=400)=>Object.assign(new Error(message),{status});
 const clean=(v,max=30)=>typeof v==='string'?v.normalize('NFKC').trim().replace(/\s+/g,' ' ).slice(0,max):'';
 const norm=v=>clean(v).replace(/\s/g,'').toLowerCase();
 const word=v=>{let s=clean(v);if(!s||!/[\p{L}]/u.test(s)||!/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(s)||/[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\ud7b0-\ud7ff]/u.test(s))throw err('완성된 글자로 된 단어를 입력해 주세요.');return s};
-const randomWord=()=>WORDS[crypto.randomInt(WORDS.length)];
-function draw(n){const set=new Set();while(set.size<n)set.add(randomWord());return [...set]}
+const RECENT_LIMIT=100, WORD_TARGET=5500;
+const DIFFICULTIES=['easy','normal','hard','mixed'];
+const difficultyOf=v=>DIFFICULTIES.includes(v)?v:'normal';
+function historyFrom(input){if(!Array.isArray(input))return [];const out=[];for(const x of input.slice(-RECENT_LIMIT)){if(typeof x!=='string'||x.length>30)continue;try{const k=norm(word(x));const i=out.indexOf(k);if(i!==-1)out.splice(i,1);out.push(k)}catch{}}return out.slice(-RECENT_LIMIT)}
+function mergeHistory(...lists){return historyFrom(lists.flat());}
+function draw(n,pool=WORDS,excluded=[]){const distinct=[...new Set(pool)];const blocked=new Set(excluded.map(norm));const available=distinct.filter(w=>!blocked.has(norm(w)));if(available.length<n)throw err('출제 가능한 단어가 부족해요. 다른 난이도를 선택해 주세요.',503);const out=[];while(out.length<n){const i=crypto.randomInt(available.length);out.push(available[i]);available[i]=available.at(-1);available.pop()}return out}
+function pickPool(pools,difficulty,n,blocked){const chosen=pools[difficulty]||pools.normal;const nAvailable=chosen.filter(w=>!blocked.includes(norm(w))).length;return nAvailable>=n?chosen:pools.mixed}
+function roomDraw(r,n,extra=[]){const blocked=[...new Set([...r.recent,...r.used,...extra].map(norm))];return draw(n,pickPool(r.pools,r.difficulty,n,blocked),blocked)}
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
-async function body(req){let str='';for await(const chunk of req){str+=chunk;if(str.length>8192)throw err('입력이 너무 길어요.',413)}try{return JSON.parse(str||'{}')}catch{throw err('잘못된 요청입니다.')}}
+async function body(req){let str='';for await(const chunk of req){str+=chunk;if(str.length>131072)throw err('입력이 너무 길어요.',413)}try{return JSON.parse(str||'{}')}catch{throw err('잘못된 요청입니다.')}}
 function cosine(a,b){if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length||!a.length)throw err('AI 응답 형식 오류',502);let dot=0,x=0,y=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];x+=a[i]**2;y+=b[i]**2}const v=dot/Math.sqrt(x*y);if(!Number.isFinite(v))throw err('AI 벡터 계산 오류',502);return Math.round(Math.max(0,Math.min(99.9,v*100))*10)/10}
 // Free Korean model: kekeappa/kor-static-embedding-128 (Apache-2.0).
 // Only model files are downloaded from Hugging Face. All player text stays on this server.
@@ -183,6 +189,28 @@ function lexicalFloor(a,b){
  return score;
 }
 const LEXICAL_POOL=[...new Set([...SYNONYMS.flat(),...TAXONOMY.flatMap(([h,c])=>[h,...c]),...ASSOCIATIONS.flatMap(([h,c])=>[h,...c])])];
+// V5 word bank. Public lists are loaded as DATA only, never evaluated as JavaScript.
+// Learner word/headword and POS data: https://github.com/julienshim/combined_korean_vocabulary_list
+// Noun list (CC0): https://github.com/han-dle/pd-korean-noun-list-for-wordles
+// Shiberu Korean Word Frequency List 2026 by Shiberu (https://shiberu.app/korean-frequency-list), licensed under CC BY 4.0.
+const VOCAB_URL='https://raw.githubusercontent.com/julienshim/combined_korean_vocabulary_list/master/results.tsv';
+const NOUN_URL='https://raw.githubusercontent.com/han-dle/pd-korean-noun-list-for-wordles/main/src/AllNouns.js';
+const FREQ_URL='https://shiberu.app/data/frequency/ko-frequency-2026.tsv';
+const SEED_EASY='사랑 행복 기쁨 슬픔 친구 가족 집 사람 음식 과일 채소 동물 나무 꽃 물 하늘 바람 산 강 길 시간 돈 책 노래 꿈 희망 비 눈 밤 아침 저녁 여름 겨울 봄 가을 바다 학교 운동 여행 사진 그림 고기 손 발 얼굴 머리 마음 구름 선물 약속 생일 하루 주말 휴일 이름 소리 빛 색 종이 우유 빵 밥 국 방 문 창문 신호 지도 거리 마을 도시 나라 지구 별 달 태양'.split(' ');
+const SEED_NORMAL='기억 추억 평화 자유 운명 우정 믿음 용기 노력 정직 인내 감사 배려 소원 목표 선택 기회 감정 미소 눈물 행복감 호기심 상상력 창의력 재능 성격 습관 책임 규칙 질서 균형 변화 성장 도전 모험 경험 발견 발명 탐험 미래 과거 현재 역사 문화 전통 예절 지식 정보 생각 이야기 비밀 의문 질문 대답 정답 오류 문제 해결 원인 결과 이유 계획 전략 전술 집중 판단 추리 추측 관찰 직감 결정 경쟁 협력 응원 우승 패배 승리 실수 성공 실패 일상 휴식 여유 추억 신뢰 존중 관심 이해 공감 대화 관계 약속 만남 이별 여행지 정류장 지하도 지평선 수평선 그림자 노을 햇빛 새벽 저녁놀 달빛 별자리 은하수 자전거도로 전망대 등산로 모래사장 산책로 분수대 횡단보도 신호등 교차로 주차장 주유소 세차장 교통카드 휴게소 탑승권 여권 안내판 표지판 기념품 우편함 소포 엽서 봉투 도장 책상다리 서랍장 책꽂이 책장 책받침 연필깎이 수정테이프 형광펜 필기구 스케치북 물감통 붓통 팔레트 수채화 유화 풍경화 인물화 소묘 삽화 만화 캐릭터 도안 포스터 액자 전시회 전시관 공연장 객석 무대조명 배경음악 음향기기 녹음기 음표 멜로디 리듬 합창 합주 독주 악보집 음반집 연주회 가요 동요 민요 교향곡 도서 대출 반납 책표지 책등 목차 독서록 독후감 수필 시집 동화책 소설책 신문 잡지 만화책'.split(' ');
+const SEED_HARD='관성 중력 마찰 압력 탄성 밀도 부력 파동 진동 공명 굴절 회절 반사 투과 분산 스펙트럼 전류 전압 저항 회로 반도체 전자기 유도 자성 극성 결정체 용해 용액 농도 산화 환원 촉매 원소 분자 원자 이온 동위원소 합금 섬유 고분자 효소 엽록소 광합성 생태계 생물군 유전자 세포조직 광물 암석 지층 지각 맨틀 침식 퇴적 단층 융기 지진파 해류 조류 기압 기단 전선 대기권 성층권 복사 열역학 열전도 대류 응결 증발 승화 일식 월식 공전 자전 궤도 소행성 혜성 성운 은하 블랙홀 적색거성 백색왜성 초신성 중성자별 망원경 분광기 관측소 가속도 각속도 회전축 좌표계 방정식 함수 정수 유리수 무리수 소수점 분수 수열 확률 통계 표본 모집단 상관관계 인과관계 귀납 연역 가설 검증 논증 모순 역설 비유 은유 직유 상징 서사 복선 반전 발단 절정 결말 서정 운율 문체 문맥 어휘 어원 품사 접사 관형어 부사어 주어 서술어 목적어 형태소 음절 자음 모음 동음이의어 유의어 반의어 어감 의미론 기호학 철학 윤리 미학 존재론 인식론 논리학 가치관 세계관 이념 개념 추상 구체 범주 본질 현상 관념 직관 의식 무의식 자아 정체성 자율성 회복력 연대감 소속감 공정성 다양성 상호성 지속성 일관성 효율성 합리성 독창성 복합성 불확실성 개연성 필연성 우연성 가능성 타당성 정당성 변별력 통찰력 설득력 분석력 분별력 인과율 패러다임 알고리즘 암호화 데이터베이스 인터페이스 네트워크 프로토콜 캐시 컴파일러 변수 배열 객체 상속 모듈 서버 클라이언트 센서 액추에이터 기어 베어링 스프링 캠 링크 프레임 하중 공차 치수 조립 구조물 철골 철근 콘크리트 기초 슬래브 보 기둥 단면도 평면도 입면도 설계도 도면 지형도 축척 투시도 원근법 대칭 균형 비례 구성 조형 조각 공예 판화 서예 민화 추상화 정물화 색채 채도 명도 색상 대비 질감 명암 구도 소실점'.split(' ');
+// Avoid ambiguous particles, explicit/adult/violent vocabulary and rare strings in automatic draws.
+const AUTO_BLOCK=/^(것|수|등|중|말|전|후|때|이|그|저|내|나|너|우리|한|두|세|네|여러|각|바|데|지|듯|뿐|만|대로|만큼|경우)$/;
+const AUTO_SENSITIVE=/성인물|음란|포르노|성관계|성행위|성폭|성매매|자살|자해|마약|대마|필로폰|도박|총기|폭탄|수류탄|살인|살해|고문|절단|혐오|욕설|담배|흡연|^술$|소주|맥주|위스키|와인|주류/;
+function usableWord(w){return typeof w==='string'&&/^[가-힣]{1,8}$/.test(w)&&!AUTO_BLOCK.test(w)&&!AUTO_SENSITIVE.test(w)}
+function readLearnerTSV(text){const tiers=new Map();for(const line of String(text).split(/\r?\n/).slice(1)){let [rank,w,pos,,,level,topik]=line.split('\t');if(!w||!pos?.split('/').includes('명사'))continue;w=w.replace(/\d+$/,'');if(!usableWord(w))continue;const tier=level==='A'||topik==='초급'?1:level==='B'||topik==='중급'?2:3;tiers.set(w,Math.min(tier,tiers.get(w)||3));}return tiers}
+function addFrequencyNouns(tiers,nounText,freqText){const nouns=new Set([...String(nounText).matchAll(/['"]([가-힣]{1,8})['"]/g)].map(m=>m[1]));if(nouns.size<5000)throw Error('noun list format');for(const line of String(freqText).split(/\r?\n/).slice(1)){const [rank,w]=line.split('\t');const r=Number(rank);if(!Number.isFinite(r)||r>22000||tiers.size>=WORD_TARGET)break;if(!usableWord(w)||w.length<2||!nouns.has(w)||tiers.has(w))continue;tiers.set(w,r<=2500?1:r<=9000?2:3)}return tiers}
+function baseTiers(){const t=new Map();for(const w of [...WORDS,...SEED_EASY])if(usableWord(w))t.set(w,1);for(const w of SEED_NORMAL)if(usableWord(w)&&!t.has(w))t.set(w,2);for(const w of SEED_HARD)if(usableWord(w)&&!t.has(w))t.set(w,3);for(const w of LEXICAL_POOL)if(usableWord(w)&&!t.has(w))t.set(w,2);return t}
+function makePools(tiers,recognized=()=>true){const pools={easy:[],normal:[],hard:[],mixed:[]};for(const [w,t] of tiers){if(!usableWord(w)||!recognized(w))continue;pools[['','easy','normal','hard'][t]||'normal'].push(w);pools.mixed.push(w)}return pools}
+const fallbackPools=()=>makePools(baseTiers());
+let wordPoolPromise=null,wordReport={status:'loading',total:0};
+async function fetchWordData(url,max=8_000_000){const res=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('HTTP '+res.status);const b=Buffer.from(await res.arrayBuffer());if(b.length>max)throw Error('word data too large');return b.toString('utf8')}
+async function loadWordPools(){if(!wordPoolPromise)wordPoolPromise=(async()=>{const m=await loadModel(),tiers=baseTiers();let sources=['curated'];try{const src=readLearnerTSV(await fetchWordData(VOCAB_URL,1_000_000));if(src.size<3000)throw Error('learner data format');for(const [w,t] of src)if(!tiers.has(w))tiers.set(w,t);sources.push('learner nouns')}catch(e){console.warn('learner word source unavailable:',e.message)}try{const [n,f]=await Promise.all([fetchWordData(NOUN_URL),fetchWordData(FREQ_URL,3_000_000)]);addFrequencyNouns(tiers,n,f);sources.push('frequency-filtered nouns')}catch(e){console.warn('supplemental word source unavailable:',e.message)}const pools=makePools(tiers,w=>Boolean(m.recognizes?m.recognizes(w):m.vector(w)));if(pools.mixed.length<20)throw Error('Not enough AI-readable words');wordReport={status:'ready',sources,total:pools.mixed.length,easy:pools.easy.length,normal:pools.normal.length,hard:pools.hard.length};console.log('V5 WORD BANK '+JSON.stringify(wordReport));return pools})().catch(e=>{wordPoolPromise=null;wordReport={status:'error',total:0};throw err('AI 단어 목록을 준비하지 못했어요. 다시 시도해 주세요.',503)});return wordPoolPromise}
 function combinedScore(a,b,raw){return Math.max(lexicalFloor(a,b),raw===null?0:gameScore(raw))}
 
 let modelPromise=null, modelReady=false, modelReport=null;
@@ -211,7 +239,8 @@ async function openModel(spec){
   const cache=new Map();
   function vector(text){const k=norm(text);if(cache.has(k))return cache.get(k);const ids=tokenizer.encode(text,{add_special_tokens:false}).ids.filter(id=>Number.isInteger(id)&&id>=0&&id<rows&&!special.has(id));if(!ids.length)return null;const v=new Float32Array(dim);for(const id of ids)for(let j=0;j<dim;j++)v[j]+=matrix[id*dim+j];let n=0;for(const x of v)n+=x*x;if(!n||!Number.isFinite(n))return null;n=Math.sqrt(n);for(let j=0;j<dim;j++)v[j]/=n;if(cache.size>=4096)cache.delete(cache.keys().next().value);cache.set(k,v);return v}
   if(!vector('학교')||!vector('학생'))throw Error('Korean tokenizer validation failed');
-  return {vector,name:spec.name};
+  function recognizes(text){const ids=tokenizer.encode(text,{add_special_tokens:false}).ids;return ids.length>0&&ids.every(id=>Number.isInteger(id)&&id>=0&&id<rows&&!special.has(id))&&Boolean(vector(text));}
+  return {vector,recognizes,name:spec.name};
 }
 async function loadModel(){
  if(!modelPromise)modelPromise=(async()=>{
@@ -219,8 +248,8 @@ async function loadModel(){
   if(!candidates.length)throw Error('No model available');
   candidates.sort((a,b)=>b.check.passed-a.check.passed||b.check.margin-a.check.margin);
   const best=candidates[0];modelReport={selected:best.name,candidates:candidates.map(({name,check})=>({name,...check}))};
-  modelReady=true;console.log('FREE Korean AI V4 ready '+JSON.stringify(modelReport));
-  return {vector:best.vector,pool:[...new Set([...WORDS,...EXTRA_WORDS,...LEXICAL_POOL])],name:best.name};
+  modelReady=true;console.log('FREE Korean AI V5 ready '+JSON.stringify(modelReport));
+  return {vector:best.vector,recognizes:best.recognizes,pool:[...new Set([...WORDS,...EXTRA_WORDS,...LEXICAL_POOL])],name:best.name};
  })().catch(e=>{modelPromise=null;modelReady=false;console.error('Free AI load:',e.message);throw err('무료 AI 모델을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',503)});
  return modelPromise;
 }
@@ -229,32 +258,34 @@ function rawSimilarity(a,b){let dot=0;for(let j=0;j<a.length;j++)dot+=a[j]*b[j];
 // Exact answers are separately compared; different words never score 100.
 function gameScore(raw){const s=raw<=0?0:raw<=.75?raw/.75*95:95+(raw-.75)/.25*4.9;return Math.round(Math.max(0,Math.min(99.9,s))*10)/10}
 async function aiSimilarity(a,b){const m=await loadModel(), va=m.vector(a),vb=m.vector(b);const floor=lexicalFloor(a,b);if((!va||!vb)&&!floor)throw err('AI가 인식할 수 있는 다른 단어를 입력해 주세요.');return combinedScore(a,b,va&&vb?rawSimilarity(va,vb):null)}
-async function aiReveal(secret,used,profile){const m=await loadModel(),v=m.vector(secret);if(!v&&!LEXICAL_POOL.includes(norm(secret)))throw err('AI가 인식할 수 없는 제시어예요.');const blocked=new Set([secret,...used].map(norm));let best=null,bestScore=-Infinity;for(const w of m.pool){if(blocked.has(norm(w)))continue;const x=m.vector(w),floor=lexicalFloor(secret,w);if((!v||!x)&&!floor)continue;const score=calibratedScore(combinedScore(secret,w,v&&x?rawSimilarity(v,x):null),secret,w,profile);if(score>bestScore){best=w;bestScore=score}}if(!best)throw err('추가 힌트를 찾지 못했어요.',502);return best}
+async function aiReveal(secret,used,profile){const m=await loadModel(),v=m.vector(secret);if(!v&&!LEXICAL_POOL.includes(norm(secret)))throw err('AI가 인식할 수 없는 제시어예요.');const blocked=new Set([secret,...used].map(norm));let best=null,bestScore=-Infinity;for(const w of new Set([...m.pool,...(await loadWordPools()).mixed])){if(blocked.has(norm(w))||!usableWord(w))continue;const x=m.vector(w),floor=lexicalFloor(secret,w);if((!v||!x)&&!floor)continue;const score=calibratedScore(combinedScore(secret,w,v&&x?rawSimilarity(v,x):null),secret,w,profile);if(score>bestScore){best=w;bestScore=score}}if(!best)throw err('추가 힌트를 찾지 못했어요.',502);return best}
 // Calibration is a room-local feedback layer; no model weights are retrained.
 // Browser stores only revealed word pairs and bounded offsets, never identity or tokens.
-const MAX_PROFILE=80, MAX_DELTA=24;
+const MAX_PROFILE=500, MAX_DELTA=24;
 function pairKey(a,b){return JSON.stringify([norm(a),norm(b)].sort())}
 function profileFrom(input){const out=new Map();if(!Array.isArray(input))return out;for(const row of input.slice(-MAX_PROFILE)){if(!Array.isArray(row)||row.length!==3)continue;const [a,b,d]=row;if(typeof a!=='string'||typeof b!=='string'||a.length>30||b.length>30||!Number.isInteger(d)||Math.abs(d)>MAX_DELTA||!norm(a)||!norm(b)||norm(a)===norm(b))continue;try{word(a);word(b)}catch{continue}if(d)out.set(pairKey(a,b),d)}return out}
 function profileTo(map){return [...map].map(([k,d])=>[...JSON.parse(k),d])}
 function calibratedScore(base,a,b,profile){const d=profile?.get(pairKey(a,b))||0;return Math.round(Math.min(99.9,Math.max(0,base+d))*10)/10}
 function applyConsensus(profile,a,b,votes){if(votes[0]!==votes[1]||![-1,1].includes(votes[0]))return false;const k=pairKey(a,b),v=Math.max(-MAX_DELTA,Math.min(MAX_DELTA,(profile.get(k)||0)+votes[0]*12));if(profile.get(k)===v)return false;profile.delete(k);if(v)profile.set(k,v);while(profile.size>MAX_PROFILE)profile.delete(profile.keys().next().value);return true}
-function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
+function createServer({similarity=aiSimilarity,reveal=aiReveal,wordPools=null}={}){
  const rooms=new Map(), rates=new Map();
+ const getPools=()=>wordPools?Promise.resolve(wordPools):similarity===aiSimilarity?loadWordPools():Promise.resolve(fallbackPools());
+ function envelopes(r){const a=roomDraw(r,5);r.players[0].choices=a;r.players[1].choices=roomDraw(r,5,a)}
  function get(code){let r=rooms.get(code);if(!r||Date.now()-r.touched>TTL)throw err('방이 없거나 만료되었어요.',404);return r}
  function auth(r,t){let i=r.players.findIndex(p=>p.token===t);if(i<0)throw err('입장 정보가 유효하지 않아요.',401);return i}
- function fresh(r){r.review=new Map();r.secret=null;r.hints=[];r.guesses=[];r.result=null;r.stage=1;r.phase='choose';r.host=(r.round-1)%2;r.candidate=r.mode==='random'?randomWord():null;}
- function finish(r,correct,points){const winner=correct?1-r.host:r.host;r.phase='result';r.result={winner,correct,secret:r.secret,points};}
- function view(r,i){return {code:r.code,me:i,round:r.round,maxRounds:MAX_ROUNDS,maxHints:MAX_HINTS,stage:r.stage||1,multiplier:r.round>=3?2:1,mode:r.mode,host:r.host,phase:r.phase,players:r.players.map(({name,score})=>({name,score})),secret:i===r.host||r.phase==='result'?r.secret:null,candidate:i===r.host?r.candidate:null,choices:i===r.host&&r.phase==='choose'&&r.mode==='original'?r.players[i].choices:[],hints:r.hints,guesses:r.guesses,result:r.result,busy:r.busy||false,aiConfigured:true,learning:r.learning,learnedCount:r.profile.size,profile:profileTo(r.profile),review:r.phase==='result'?r.hints.map((h,j)=>({index:j,mine:r.review.get(j)?.votes[i]??null,agreed:r.review.get(j)?.votes.every(v=>v!==null)??false,applied:r.review.get(j)?.applied??false})):[]};}
+ function fresh(r){r.review=new Map();r.secret=null;r.hints=[];r.guesses=[];r.result=null;r.stage=1;r.phase='choose';r.host=(r.round-1)%2;r.candidate=r.mode==='random'?roomDraw(r,1)[0]:null;}
+ function finish(r,correct,points){const winner=correct?1-r.host:r.host;r.phase='result';r.result={winner,correct,secret:r.secret,points};r.recent=mergeHistory(r.recent,[r.secret]);r.used.push(norm(r.secret));}
+ function view(r,i){return {code:r.code,me:i,round:r.round,maxRounds:MAX_ROUNDS,maxHints:MAX_HINTS,stage:r.stage||1,multiplier:r.round>=3?2:1,mode:r.mode,difficulty:r.difficulty,poolCount:r.pools[r.difficulty]?.length||r.pools.mixed.length,totalWords:r.pools.mixed.length,recentWords:r.recent,host:r.host,phase:r.phase,players:r.players.map(({name,score})=>({name,score})),secret:i===r.host||r.phase==='result'?r.secret:null,candidate:i===r.host?r.candidate:null,choices:i===r.host&&r.phase==='choose'&&r.mode==='original'?r.players[i].choices:[],hints:r.hints,guesses:r.guesses,result:r.result,busy:r.busy||false,aiConfigured:true,learning:r.learning,learnedCount:r.profile.size,profile:profileTo(r.profile),review:r.phase==='result'?r.hints.map((h,j)=>({index:j,mine:r.review.get(j)?.votes[i]??null,agreed:r.review.get(j)?.votes.every(v=>v!==null)??false,applied:r.review.get(j)?.applied??false})):[]};}
  function rate(req,kind){const k=(req.socket.remoteAddress||'local')+kind;let now=Date.now(),a=rates.get(k)||{count:0,until:now+60000};if(now>a.until)a={count:0,until:now+60000};if(++a.count>40)throw err('요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',429);rates.set(k,a)}
  const timer=setInterval(()=>{let now=Date.now();for(const [c,r] of rooms)if(now-r.touched>TTL)rooms.delete(c);for(const [k,v] of rates)if(now>v.until)rates.delete(k)},60000);timer.unref();
  const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');
- if(u.pathname==='/health'){return send(res,200,{ok:true,aiModel:'V4 adaptive lexical calibration',aiReady:modelReady,modelReport})}
+ if(u.pathname==='/health'){return send(res,200,{ok:true,aiModel:'V5 adaptive lexical calibration',aiReady:modelReady,modelReport,wordBank:wordReport})}
  if(!u.pathname.startsWith('/api/')){if(req.method!=='GET')return send(res,405,{error:'허용되지 않는 요청'});const file={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[u.pathname];if(!file)return send(res,404,{error:'페이지 없음'});const content={'index.html':'text/html; charset=utf-8','app.js':'application/javascript; charset=utf-8','style.css':'text/css; charset=utf-8'}[file];res.writeHead(200,{'Content-Type':content,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(__dirname,'public',file)))}
  if(req.method==='POST'&&!String(req.headers['content-type']||'').startsWith('application/json'))throw err('JSON 요청만 허용됩니다.',415);
  const action=u.pathname.slice(5),b=req.method==='POST'?await body(req):{};
- if(action==='create'&&req.method==='POST'){rate(req,'create');if(rooms.size>=500)throw err('방이 가득 찼어요.',503);let code;do{code=crypto.randomBytes(5).toString('hex').toUpperCase()}while(rooms.has(code));const p={name:clean(b.name,16)||'플레이어 1',token:token(),score:0,choices:draw(5)};let r={code,mode:['original','random','free'].includes(b.mode)?b.mode:'original',stage:1,players:[p],round:1,host:0,phase:'waiting',secret:null,candidate:null,hints:[],guesses:[],result:null,learning:b.learning!==false,profile:b.learning===false?new Map():profileFrom(b.profile),review:new Map(),touched:Date.now()};rooms.set(code,r);return send(res,200,{token:p.token,state:view(r,0)})}
- if(action==='join'&&req.method==='POST'){rate(req,'join');const r=get(clean(b.code).toUpperCase());if(r.players.length>=2)throw err('이미 두 명이 입장했어요.',409);const p={name:clean(b.name,16)||'플레이어 2',token:token(),score:0,choices:draw(5)};r.players.push(p);fresh(r);r.touched=Date.now();return send(res,200,{token:p.token,state:view(r,1)})}
+ if(action==='create'&&req.method==='POST'){rate(req,'create');if(rooms.size>=500)throw err('방이 가득 찼어요.',503);let code;do{code=crypto.randomBytes(5).toString('hex').toUpperCase()}while(rooms.has(code));const p={name:clean(b.name,16)||'플레이어 1',token:token(),score:0,choices:[]};const pools=await getPools();let r={code,pools,difficulty:difficultyOf(b.difficulty),recent:historyFrom(b.recent),used:[],mode:['original','random','free'].includes(b.mode)?b.mode:'original',stage:1,players:[p],round:1,host:0,phase:'waiting',secret:null,candidate:null,hints:[],guesses:[],result:null,learning:b.learning!==false,profile:b.learning===false?new Map():profileFrom(b.profile),review:new Map(),touched:Date.now()};rooms.set(code,r);return send(res,200,{token:p.token,state:view(r,0)})}
+ if(action==='join'&&req.method==='POST'){rate(req,'join');const r=get(clean(b.code).toUpperCase());if(r.players.length>=2)throw err('이미 두 명이 입장했어요.',409);const p={name:clean(b.name,16)||'플레이어 2',token:token(),score:0,choices:[]};r.recent=mergeHistory(r.recent,historyFrom(b.recent));if(r.learning){for(const [k,d] of profileFrom(b.profile)){if(!r.profile.has(k)&&r.profile.size<MAX_PROFILE)r.profile.set(k,d)}}r.players.push(p);if(r.mode==='original')envelopes(r);fresh(r);r.touched=Date.now();return send(res,200,{token:p.token,state:view(r,1)})}
  const r=get(clean(u.searchParams.get('code')||b.code).toUpperCase());const i=auth(r,(req.headers.authorization||'').replace(/^Bearer /,''));r.touched=Date.now();
  if(action==='state'&&req.method==='GET')return send(res,200,view(r,i));
  if(req.method!=='POST')throw err('허용되지 않는 요청',405);
@@ -275,11 +306,11 @@ function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
   const entry=r.review.get(j)||{votes:[null,null],applied:false};if(entry.votes[i]!==null)throw err('이미 평가한 힌트예요.');
   entry.votes[i]=v;r.review.set(j,entry);if(entry.votes.every(x=>x!==null))entry.applied=applyConsensus(r.profile,r.secret,r.hints[j].word,entry.votes);
  }
- else if(action==='next'&&phase==='result'&&isHost){if(r.round>=MAX_ROUNDS){r.round=1;r.players.forEach(p=>{p.score=0;p.choices=draw(5)})}else r.round++;fresh(r)}
+ else if(action==='next'&&phase==='result'&&isHost){if(r.round>=MAX_ROUNDS){r.round=1;r.used=[];r.players.forEach(p=>{p.score=0;p.choices=[]});if(r.mode==='original')envelopes(r)}else r.round++;fresh(r)}
  else throw err('현재는 해당 행동을 할 수 없어요.',409);
  return send(res,200,view(r,i));
  }catch(e){return send(res,e.status||500,{error:e.status?e.message:'서버 처리 중 오류가 발생했어요. 다시 시도해 주세요.'})}});
  server.on('close',()=>clearInterval(timer));return server;
 }
-if(require.main===module){const port=Number(process.env.PORT)||3000;createServer().listen(port,'0.0.0.0',()=>{console.log('HIDDEN WORD: http://localhost:'+port);loadModel().catch(()=>{});});}
-module.exports={createServer,cosine,parseWeights,gameScore,rawSimilarity,lexicalFloor,combinedScore,evaluateModel,profileFrom,profileTo,calibratedScore,applyConsensus};
+if(require.main===module){const port=Number(process.env.PORT)||3000;createServer().listen(port,'0.0.0.0',()=>{console.log('HIDDEN WORD: http://localhost:'+port);loadWordPools().catch(()=>{});});}
+module.exports={createServer,draw,historyFrom,mergeHistory,makePools,baseTiers,readLearnerTSV,addFrequencyNouns,usableWord,difficultyOf,cosine,parseWeights,gameScore,rawSimilarity,lexicalFloor,combinedScore,evaluateModel,profileFrom,profileTo,calibratedScore,applyConsensus};
