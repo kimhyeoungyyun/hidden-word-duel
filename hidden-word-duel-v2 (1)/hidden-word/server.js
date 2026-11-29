@@ -16,6 +16,99 @@ function cosine(a,b){if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.lengt
 // Only model files are downloaded from Hugging Face. All player text stays on this server.
 const MODEL_URL='https://huggingface.co/kekeappa/kor-static-embedding-128/resolve/8e3db42/';
 const EXTRA_WORDS='과일 채소 음식 음료 과수원 농장 열매 과즙 과자 디저트 간식 식사 식탁 주방 요리 조리 재료 설탕 소금 밀가루 반죽 국수 국물 고기 생선 해산물 바닷물 해변 모래사장 해수욕장 물고기 바닷속 바닷가 수면 물 물방울 비 빗물 장마 태풍 날씨 기상 하늘 햇빛 태양 일출 일몰 노을 별빛 우주 천체 위성 지구 천문학 행운 소원 기억 추억 시간 과거 현재 미래 역사 전통 문화 예술 미술 음악가 가수 악기 건반 현악기 연주 노래 음반 앨범 영화관 극장 드라마 연극 작품 그림자 실루엣 윤곽 반사 거울상 빛 어둠 밤 낮 학생 교실 교사 선생님 교수 학원 학습 공부 수업 강의 교육 교육기관 교과서 교재 교실 운동장 교정 캠퍼스 대학 초등학교 중학교 고등학교 시험 숙제 지식 도서 책 서적 독서 서점 사전 글자 문자 문장 언어 필기 펜 지우개 공책 필통 문구 문방구 문구점 종이 편지 우편 우체국 택배 상자 가방 배낭 손가방 옷 의류 패션 장식 액세서리 보석 장신구 귀걸이 신발 구두 운동 스포츠 경기 선수 공 라켓 코트 네트 경기장 체육관 운동선수 팀 우승 결승 메달 트로피 달리기 체조 체력 도로 차량 운전 교통 교통수단 정류장 역 철도 열차 전철 객차 승객 항공 여객기 비행 조종사 여행객 관광 관광지 숙소 호텔 지도 방향 위치 길 거리 산 등산 산맥 봉우리 정상 언덕 평야 초원 사막 모래 언덕 바위 돌 나무 수목 식물 꽃 풀 잎 가지 줄기 뿌리 씨앗 화초 정원 꽃집 화단 수목원 자연 풍경 경치 공기 숲속 산림 나무숲 동물 반려동물 애완동물 야생동물 포유류 조류 곤충 파충류 양서류 새 참새 독수리 병아리 강아지 개 고양이 애완견 고양잇과 사자 맹수 물개 바다사자 상어 물고기 고래 새끼 고래류 토끼 산토끼 호랑이 고슴도치 동물병원 수의사 집 주택 건물 건축 건축물 아파트 방 거실 침실 욕실 부엌 가구 소파 책장 식탁 장롱 서랍 전자제품 기계 기기 도구 전기 전자 디지털 휴대폰 스마트폰 휴대전화 통화 연락 메시지 화면 디스플레이 렌즈 촬영 사진기 사진가 사진첩 컴퓨터 노트북 피시 정보 인터넷 웹사이트 게임 놀이 장난감 보드게임 카드게임 퍼즐 수수께끼 추리 문제 정답 비밀 암호 열쇠 잠금 문 출입문 창문 유리 손잡이 금속 쇠 철 금 은 동 금화 은화 돈 화폐 은행 지폐 금융 지갑 돈가방 선물 포장 리본 축하 생일 기념일 파티 행사 축제 휴일 휴가 캠핑장 야영 야영지 텐트 불 불꽃 모닥불 연기 화재 소방서 소방차 병원 의료기관 진료 의학 의사 환자 치료 간호사 약국 약사 경찰서 경찰관 공무원 직업 일 직장 회사 사무실 직원 사무용품 상점 매장 가게 쇼핑 마트 슈퍼마켓 시장 백화점 카페 커피 찻집 식당 음식점 레스토랑 요리사 제빵사 빵집 베이커리 빵 과일주스 주스 생과일 사과나무 사과즙 사과주스 풋사과 청사과 사과파이 바나나우유 바나나빵 딸기우유 딸기잼 포도주스 레몬즙 레모네이드 우유 유제품 치즈 요거트 요구르트 빙수 아이스 바다표범 북극 남극 빙하 얼음 눈 눈송이 겨울옷 여름휴가 봄꽃 가을철 계절 단풍나무 낙엽 나뭇잎 장미꽃 벚나무 벚꽃나무 해바라기꽃 악보 기타리스트 피아니스트 피아노연주 건전지 충전기 전등 조명 등불 램프 안경테 선글라스 헤드셋 이어버드 스피커 음향 마이크 수건 타월 비누 거품 거품비누 세안 세제 치약 칫솔질 주전자 컵 물컵 머그컵 보온병 접시 그릇 사발 도자기 식기 냄비 솥 프라이팬 후라이팬 국자 젓가락질 숟갈 식기류'.split(' ');
+// Curated Korean lexical relations complement the small free embedding model.
+// These are game-score floors, not measured AI confidence.
+const SYNONYMS=[
+ '고기 육류','돼지고기 돈육','소고기 쇠고기 우육','닭고기 계육','기차 열차','비행기 항공기','자전거 사이클','스마트폰 휴대폰 휴대전화','컴퓨터 피시 PC','노트북 랩톱','카메라 사진기','반려동물 애완동물','책 서적','도서관 도서실','병원 의료기관','식당 음식점 레스토랑','카페 커피숍','우체국 우편국','의류 옷','배낭 백팩','바다 해양','숲 산림','태양 해','우주 코스모스','별 항성','시계 시간측정기','수건 타월','프라이팬 후라이팬','요구르트 요거트','숟가락 숟갈','계단 층계','사전 단어사전','지도 맵','축구 풋볼','농구 바스켓볼','배구 발리볼','자물쇠 잠금장치','화장실 변소','경찰관 경찰','소방관 소방대원','영화 무비','음악 뮤직','그림 회화','목걸이 네크리스','반지 링'
+].map(x=>x.split(' ').map(norm));
+const TAXONOMY=[
+ ['고기','돼지고기 소고기 쇠고기 닭고기 오리고기 양고기 염소고기 목살 삼겹살 오겹살 갈비 등심 안심 채끝 사태 우둔살 항정살 갈매기살 앞다리살 뒷다리살 차돌박이 대패삼겹살 갈비살 양지 불고기 스테이크'],
+ ['돼지고기','목살 삼겹살 오겹살 항정살 갈매기살 앞다리살 뒷다리살 대패삼겹살 돼지갈비 등갈비'],
+ ['소고기','등심 안심 채끝 사태 우둔살 차돌박이 갈비살 양지 소갈비'],
+ ['과일','사과 배 바나나 딸기 포도 복숭아 수박 참외 자두 체리 오렌지 귤 레몬 키위 망고 파인애플 감 멜론 블루베리'],
+ ['채소','당근 감자 양파 배추 무 오이 상추 토마토 고추 브로콜리 양배추 시금치 호박 가지 파 마늘'],
+ ['음식','고기 육류 생선 해산물 과일 채소 밥 국 빵 라면 떡볶이 김밥 피자 햄버거 파스타 샌드위치 스테이크 만두 김치 샐러드 치킨'],
+ ['음료','물 우유 커피 차 주스 콜라 탄산수 녹차 홍차 레모네이드'],
+ ['유제품','우유 치즈 요거트 요구르트 버터 크림'],
+ ['디저트','케이크 아이스크림 초콜릿 푸딩 마카롱 쿠키 빙수'],
+ ['동물','개 강아지 고양이 토끼 사자 호랑이 코끼리 기린 펭귄 고래 돌고래 거북이 나비 벌 말 소 돼지 양 닭 오리 곰 여우 늑대 원숭이'],
+ ['반려동물','개 강아지 고양이 토끼 햄스터 앵무새'],
+ ['새','참새 독수리 비둘기 까치 까마귀 펭귄 오리 닭 앵무새 부엉이'],
+ ['곤충','나비 벌 개미 잠자리 모기 파리 무당벌레 메뚜기'],
+ ['물고기','고등어 참치 연어 상어 붕어 잉어 광어 갈치 금붕어'],
+ ['해산물','새우 게 조개 오징어 문어 낙지 굴 전복 해삼'],
+ ['교통수단','자동차 버스 택시 기차 열차 지하철 전철 비행기 자전거 오토바이 배 선박 트럭'],
+ ['자동차','승용차 택시 버스 트럭 경차 스포츠카 전기차'],
+ ['운동','축구 농구 야구 배구 테니스 수영 달리기 등산 체조 배드민턴 탁구 골프'],
+ ['악기','피아노 기타 바이올린 첼로 드럼 플루트 트럼펫 하모니카 가야금'],
+ ['꽃','장미 벚꽃 해바라기 튤립 국화 백합 민들레 수선화 카네이션'],
+ ['나무','소나무 대나무 단풍나무 벚나무 은행나무 참나무 사과나무'],
+ ['가구','의자 책상 침대 소파 책장 식탁 장롱 서랍장 옷장'],
+ ['전자제품','컴퓨터 스마트폰 노트북 모니터 키보드 마우스 냉장고 세탁기 텔레비전 이어폰 헤드폰 카메라 스피커'],
+ ['문구','연필 지우개 볼펜 펜 공책 노트 필통 자 가위 색연필 샤프'],
+ ['의류','옷 바지 셔츠 티셔츠 코트 재킷 점퍼 양말 장갑 목도리 모자 치마 원피스'],
+ ['신발','운동화 구두 부츠 샌들 슬리퍼 등산화'],
+ ['장신구','목걸이 반지 팔찌 귀걸이 브로치'],
+ ['식기','접시 그릇 사발 숟가락 젓가락 컵 국자 포크 나이프'],
+ ['조리도구','냄비 프라이팬 솥 칼 도마 국자 주걱'],
+ ['천체','달 별 태양 행성 지구 위성 혜성 소행성'],
+ ['행성','지구 수성 금성 화성 목성 토성 천왕성 해왕성'],
+ ['계절','봄 여름 가을 겨울'],
+ ['날씨','비 눈 바람 구름 안개 우박 태풍 장마 맑음 흐림'],
+ ['직업','의사 간호사 교사 선생님 경찰관 소방관 요리사 화가 건축가 기자 작가 배우 감독 프로그래머'],
+ ['건물','학교 병원 도서관 박물관 미술관 백화점 호텔 아파트 주택 식당 카페'],
+ ['교육기관','학교 학원 대학교 대학 초등학교 중학교 고등학교 유치원'],
+ ['보드게임','체스 바둑 장기 오목 윷놀이 카드게임'],
+ ['보석','다이아몬드 진주 루비 사파이어 에메랄드'],
+ ['색깔','빨강 파랑 노랑 초록 검정 하양 보라 분홍 주황 회색'],
+ ['감정','기쁨 슬픔 분노 행복 두려움 사랑 놀라움'],
+ ['가족','부모 어머니 아버지 형제 자매 할머니 할아버지 아들 딸'],
+ ['수학','덧셈 뺄셈 곱셈 나눗셈 분수 기하학 대수 통계'],
+ ['책','소설 만화 교과서 사전 잡지 동화 시집'],
+ ['가방','배낭 백팩 손가방 여행가방 서류가방'],
+ ['공간','방 거실 침실 부엌 욕실 교실 사무실'],
+ ['자연','숲 바다 산 강 호수 계곡 폭포 사막 섬 초원'],
+ ['주방용품','냄비 프라이팬 접시 그릇 숟가락 젓가락 컵 칼 도마'],
+].map(([head,children])=>[norm(head),new Set(children.split(' ').map(norm))]);
+const ASSOCIATIONS=[
+ ['학교','학생 교실 교사 선생님 수업 학습 교과서 운동장 시험 숙제'],
+ ['고기','정육점 육즙 구이 불판 바비큐 단백질 고깃집 정육 도축'],
+ ['바다','파도 해변 모래사장 바닷물 물고기 해수욕장 등대 항구'],
+ ['그림자','실루엣 빛 햇빛 윤곽 어둠 반사'],
+ ['도서관','책 서적 독서 책장 사서 대출 열람실'],
+ ['축구','공 골대 슛 선수 경기장 골키퍼'],
+ ['테니스','라켓 코트 네트 공 서브 선수'],
+ ['병원','의사 간호사 환자 진료 치료 의료 약국'],
+ ['카페','커피 원두 음료 디저트 바리스타'],
+ ['영화','배우 감독 극장 영화관 관객 스크린'],
+ ['사진','카메라 렌즈 촬영 사진첩'],
+ ['우산','비 장마 빗물 방수'],
+ ['시계','시간 초 분 시 알람'],
+ ['컴퓨터','키보드 마우스 모니터 인터넷 소프트웨어'],
+ ['기차','철도 선로 역 승객 객차'],
+ ['비행기','공항 활주로 조종사 승객 비행'],
+ ['사과','사과나무 사과즙 사과주스 풋사과 청사과 과수원'],
+ ['피아노','건반 연주 악보 피아니스트'],
+ ['꽃','꽃잎 꽃병 꽃집 화단 향기'],
+ ['겨울','눈 눈사람 얼음 추위 목도리'],
+ ['여름','더위 바다 해수욕장 휴가 선풍기'],
+ ['봄','벚꽃 새싹 개화'],['가을','단풍 낙엽 추수'],
+ ['선물','포장 리본 생일 축하 기념일'],
+ ['지갑','돈 동전 지폐 카드'],
+ ['자물쇠','열쇠 잠금 문'],
+].map(([head,children])=>[norm(head),new Set(children.split(' ').map(norm))]);
+function variants(w){const k=norm(w), group=SYNONYMS.find(g=>g.includes(k));return group||[k]}
+function lexicalFloor(a,b){
+ const aa=variants(a),bb=variants(b);if(norm(a)===norm(b))return 100;
+ if(aa.some(x=>bb.includes(x)))return 97;
+ let score=0;
+ for(const [head,children] of TAXONOMY){const ah=aa.includes(head),bh=bb.includes(head),ac=aa.some(x=>children.has(x)),bc=bb.some(x=>children.has(x));if((ah&&bc)||(bh&&ac))score=Math.max(score,90);else if(ac&&bc)score=Math.max(score,66)}
+ for(const [head,children] of ASSOCIATIONS){if((aa.includes(head)&&bb.some(x=>children.has(x)))||(bb.includes(head)&&aa.some(x=>children.has(x))))score=Math.max(score,76)}
+ return score;
+}
+const LEXICAL_POOL=[...new Set([...SYNONYMS.flat(),...TAXONOMY.flatMap(([h,c])=>[h,...c]),...ASSOCIATIONS.flatMap(([h,c])=>[h,...c])])];
+function combinedScore(a,b,raw){return Math.max(lexicalFloor(a,b),raw===null?0:gameScore(raw))}
+
 let modelPromise=null, modelReady=false;
 function parseWeights(bytes){
  const b=Buffer.from(bytes);if(b.length<16)throw Error('Invalid safetensors');
@@ -39,7 +132,7 @@ async function loadModel(){
   const cache=new Map();
   function vector(text){const k=norm(text);if(cache.has(k))return cache.get(k);const ids=tokenizer.encode(text,{add_special_tokens:false}).ids.filter(id=>Number.isInteger(id)&&id>=0&&id<rows&&!special.has(id));if(!ids.length)return null;const v=new Float32Array(dim);for(const id of ids)for(let j=0;j<dim;j++)v[j]+=matrix[id*dim+j];let n=0;for(const x of v)n+=x*x;if(!n||!Number.isFinite(n))return null;n=Math.sqrt(n);for(let j=0;j<dim;j++)v[j]/=n;if(cache.size>=4096)cache.delete(cache.keys().next().value);cache.set(k,v);return v}
   // A curated pool supplies the extra clue, not an exhaustive Korean dictionary.
-  const pool=[...new Set([...WORDS,...EXTRA_WORDS])];
+  const pool=[...new Set([...WORDS,...EXTRA_WORDS,...LEXICAL_POOL])];
   if(!vector('학교')||!vector('학생'))throw Error('Korean tokenizer validation failed');
   modelReady=true;console.log('FREE Korean AI ready');return {vector,pool};
  })().catch(e=>{modelPromise=null;modelReady=false;console.error('Free AI load:',e.message);throw err('무료 AI 모델을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',503)});
@@ -49,8 +142,8 @@ function rawSimilarity(a,b){let dot=0;for(let j=0;j<a.length;j++)dot+=a[j]*b[j];
 // Game-specific scaling: raw cosine .75 -> 95, unrelated <= 0 -> 0.
 // Exact answers are separately compared; different words never score 100.
 function gameScore(raw){const s=raw<=0?0:raw<=.75?raw/.75*95:95+(raw-.75)/.25*4.9;return Math.round(Math.max(0,Math.min(99.9,s))*10)/10}
-async function aiSimilarity(a,b){const m=await loadModel(), va=m.vector(a),vb=m.vector(b);if(!va||!vb)throw err('AI가 인식할 수 있는 다른 단어를 입력해 주세요.');return gameScore(rawSimilarity(va,vb))}
-async function aiReveal(secret,used){const m=await loadModel(),v=m.vector(secret);if(!v)throw err('AI가 인식할 수 없는 제시어예요.');const blocked=new Set([secret,...used].map(norm));let best=null,bestScore=-Infinity;for(const w of m.pool){if(blocked.has(norm(w)))continue;const x=m.vector(w);if(!x)continue;const score=rawSimilarity(v,x);if(score>bestScore){best=w;bestScore=score}}if(!best)throw err('추가 힌트를 찾지 못했어요.',502);return best}
+async function aiSimilarity(a,b){const m=await loadModel(), va=m.vector(a),vb=m.vector(b);const floor=lexicalFloor(a,b);if((!va||!vb)&&!floor)throw err('AI가 인식할 수 있는 다른 단어를 입력해 주세요.');return combinedScore(a,b,va&&vb?rawSimilarity(va,vb):null)}
+async function aiReveal(secret,used){const m=await loadModel(),v=m.vector(secret);if(!v&&!LEXICAL_POOL.includes(norm(secret)))throw err('AI가 인식할 수 없는 제시어예요.');const blocked=new Set([secret,...used].map(norm));let best=null,bestScore=-Infinity;for(const w of m.pool){if(blocked.has(norm(w)))continue;const x=m.vector(w),floor=lexicalFloor(secret,w);if((!v||!x)&&!floor)continue;const score=combinedScore(secret,w,v&&x?rawSimilarity(v,x):null);if(score>bestScore){best=w;bestScore=score}}if(!best)throw err('추가 힌트를 찾지 못했어요.',502);return best}
 function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
  const rooms=new Map(), rates=new Map();
  function get(code){let r=rooms.get(code);if(!r||Date.now()-r.touched>TTL)throw err('방이 없거나 만료되었어요.',404);return r}
@@ -62,7 +155,7 @@ function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
  const timer=setInterval(()=>{let now=Date.now();for(const [c,r] of rooms)if(now-r.touched>TTL)rooms.delete(c);for(const [k,v] of rates)if(now>v.until)rates.delete(k)},60000);timer.unref();
  const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');
- if(u.pathname==='/health'){return send(res,200,{ok:true,aiModel:'kor-static-embedding-128',aiReady:modelReady})}
+ if(u.pathname==='/health'){return send(res,200,{ok:true,aiModel:'kor-static-embedding-128+lexical-v1',aiReady:modelReady})}
  if(!u.pathname.startsWith('/api/')){if(req.method!=='GET')return send(res,405,{error:'허용되지 않는 요청'});const file={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[u.pathname];if(!file)return send(res,404,{error:'페이지 없음'});const content={'index.html':'text/html; charset=utf-8','app.js':'application/javascript; charset=utf-8','style.css':'text/css; charset=utf-8'}[file];res.writeHead(200,{'Content-Type':content,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(__dirname,'public',file)))}
  if(req.method==='POST'&&!String(req.headers['content-type']||'').startsWith('application/json'))throw err('JSON 요청만 허용됩니다.',415);
  const action=u.pathname.slice(5),b=req.method==='POST'?await body(req):{};
@@ -74,7 +167,7 @@ function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
  if(r.busy)throw err('AI가 유사도를 계산하는 중이에요.',409);
  const isHost=i===r.host, phase=r.phase;
  if(action==='start'&&isHost&&phase==='choose'){
-  const w=word(r.mode==='random'?r.candidate:b.word);if(r.mode==='original'){const index=r.players[i].choices.indexOf(w);if(index<0)throw err('봉투 속 단어를 선택하세요.');r.players[i].choices.splice(index,1)}if(similarity===aiSimilarity&&r.mode==='free'){r.busy=true;try{const m=await loadModel();if(!m.vector(w))throw err('AI가 인식할 수 있는 다른 제시어를 선택해 주세요.');}finally{r.busy=false}}r.secret=w;r.candidate=null;r.phase='hint';
+  const w=word(r.mode==='random'?r.candidate:b.word);if(r.mode==='original'){const index=r.players[i].choices.indexOf(w);if(index<0)throw err('봉투 속 단어를 선택하세요.');r.players[i].choices.splice(index,1)}if(similarity===aiSimilarity&&r.mode==='free'){r.busy=true;try{const m=await loadModel();if(!m.vector(w)&&!LEXICAL_POOL.includes(norm(w)))throw err('AI가 인식할 수 있는 다른 제시어를 선택해 주세요.');}finally{r.busy=false}}r.secret=w;r.candidate=null;r.phase='hint';
  }
  else if(action==='hint'&&isHost&&phase==='hint'){
   const w=word(b.word);if(norm(w)===norm(r.secret))throw err('정답 자체를 힌트로 낼 수 없어요.');if(r.hints.some(h=>norm(h.word)===norm(w)))throw err('이미 공개한 힌트예요.');
@@ -90,4 +183,4 @@ function createServer({similarity=aiSimilarity,reveal=aiReveal}={}){
  server.on('close',()=>clearInterval(timer));return server;
 }
 if(require.main===module){const port=Number(process.env.PORT)||3000;createServer().listen(port,'0.0.0.0',()=>{console.log('HIDDEN WORD: http://localhost:'+port);loadModel().catch(()=>{});});}
-module.exports={createServer,cosine,parseWeights,gameScore,rawSimilarity};
+module.exports={createServer,cosine,parseWeights,gameScore,rawSimilarity,lexicalFloor,combinedScore};
