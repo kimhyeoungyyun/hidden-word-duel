@@ -34,3 +34,28 @@ test('V5 server: shared difficulty, two histories, distinct envelopes, no hidden
  code='';a=await req('create',{mode:'random',difficulty:'easy',recent:[easy[0]]});code=a.state.code;b=await req('join',{code,recent:[easy[1]]});s=await req('state',undefined,a.token);const x=s.candidate;assert.ok(easy.includes(x)&&![easy[0],easy[1]].includes(x));assert.equal(b.state.candidate,null);await req('start',{},a.token);await req('hint',{word:'높은힌트'},a.token);await req('guess',{word:x},b.token);await req('next',{},a.token);s=await req('state',undefined,b.token);assert.ok(easy.includes(s.candidate)&&![x,easy[0],easy[1]].includes(s.candidate));
  }finally{await new Promise(r=>server.close(r))}
 });
+
+async function v6Session(run){
+ const server=createServer({similarity:async()=>97,reveal:async()=> '자동힌트'});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port+'/api/';let code='';
+ async function req(action,data,token,status=200){const response=await fetch(base+action+(code?'?code='+code:''),{method:data===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});assert.equal(response.status,status,action);return response.json()}
+ async function pair(match,mode='free'){code='';let a=await req('create',{match,mode,profile:[['그림','사진',12]],recent:['사과']});code=a.state.code;let b=await req('join',{code});return [a.token,b.token,a.state.code]}
+ try{await run(req,pair)}finally{await new Promise(r=>server.close(r))}
+}
+test('V6 quick game ends after one incorrect guess; same-room rematch swaps roles and preserves profile/history',()=>v6Session(async(req,pair)=>{
+ const [a,b,code]=await pair('quick');let s=await req('state',undefined,a);assert.equal(s.maxRounds,1);assert.equal(s.maxStages,1);assert.equal(s.host,0);
+ await req('start',{word:'학교'},a);await req('hint',{word:'학생'},a);s=await req('guess',{word:'학원'},b);assert.equal(s.phase,'result');assert.equal(s.stage,1);assert.equal(s.players[0].score,1);assert.equal(s.secret,'학교');assert.equal(s.result.correct,false);
+ await req('feedback',{index:0,vote:-1},a);s=await req('feedback',{index:0,vote:-1},b);assert.equal(s.learnedCount,2);
+ s=await req('next',{},b);assert.equal(s.code,code);assert.equal(s.host,1);assert.equal(s.phase,'choose');assert.equal(s.round,1);assert.deepEqual(s.players.map(p=>p.score),[0,0]);assert.equal(s.learnedCount,2);assert.ok(s.recentWords.includes('학교'));assert.equal(s.secret,null);assert.deepEqual(s.hints,[]);assert.equal((await req('state',undefined,a)).host,1);
+ await req('start',{word:'바다'},b);await req('hint',{word:'파도'},b);s=await req('guess',{word:'바다'},a);assert.equal(s.phase,'result');assert.equal(s.result.correct,true);assert.equal(s.players[0].score,1);
+}));
+test('V6 reset is creator-only, keeps room and both tokens, clears active secret, hints and scores without revealing answer',()=>v6Session(async(req,pair)=>{
+ const [a,b,code]=await pair('classic');await req('start',{word:'학교'},a);await req('hint',{word:'학생'},a);let s=await req('guess',{word:'학원'},b);assert.equal(s.stage,2);assert.equal(s.players[0].score,1);await req('reset',{},b,409);s=await req('reset',{},a);assert.equal(s.code,code);assert.equal(s.phase,'choose');assert.equal(s.round,1);assert.equal(s.stage,1);assert.equal(s.secret,null);assert.deepEqual(s.hints,[]);assert.deepEqual(s.guesses,[]);assert.deepEqual(s.players.map(p=>p.score),[0,0]);assert.equal(s.learnedCount,1);assert.deepEqual(s.recentWords,['사과']);const other=await req('state',undefined,b);assert.equal(other.phase,'choose');assert.equal(other.secret,null);assert.equal(other.code,code);
+}));
+test('V6 two-game mode gives each player one turn with no double points and rematches in same room',()=>v6Session(async(req,pair)=>{
+ const [a,b,code]=await pair('duel');let s=await req('state',undefined,a);assert.equal(s.maxRounds,2);assert.equal(s.maxStages,3);await req('start',{word:'학교'},a);await req('hint',{word:'학생'},a);await req('guess',{word:'학교'},b);s=await req('next',{},a);assert.equal(s.host,1);assert.equal(s.round,2);assert.equal(s.multiplier,1);await req('start',{word:'바다'},b);await req('hint',{word:'파도'},b);s=await req('guess',{word:'바다'},a);assert.equal(s.round,s.maxRounds);assert.equal(s.players[0].score,1);assert.equal(s.players[1].score,1);s=await req('next',{},a);assert.equal(s.code,code);assert.equal(s.round,1);assert.equal(s.phase,'choose');assert.deepEqual(s.players.map(p=>p.score),[0,0]);
+}));
+test('V6 reset regenerates original envelopes while retaining recent history',()=>v6Session(async(req,pair)=>{
+ const [a,b]=await pair('quick','original');let s=await req('state',undefined,a);assert.equal(s.choices.length,5);await req('start',{word:s.choices[0]},a);s=await req('reset',{},a);assert.equal(s.choices.length,5);assert.equal(new Set(s.choices).size,5);assert.ok(!s.choices.includes('사과'));assert.equal((await req('state',undefined,b)).choices.length,0);
+}));
